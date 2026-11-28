@@ -114,5 +114,11 @@ void probeSeekFine(const char* axis, float seekDist, float seekF, float fineF);
 // WCS axis.  G38.2 *reports* the trigger position, but the machine coasts past it
 // while decelerating unless FluidNC's hard_stop is set, so zeroing where it came
 // to rest bakes that overshoot straight into the work offset.  Always a retreat
-// away from the work, so safe at rapid.  Must be called in G90.  axis = "X"|"Y"|"Z".
+// away from the work.  G1 at the travel feed.  Must be called in G90.  axis = "X"|"Y"|"Z".
 void probeReturnToTrigger(const char* axis);
+
+// Feed (mm/min) for every non-probing move in a probe routine, which always runs
+// as G1 — never G0, which ignores F.  The controller's homing seek rate (XY: the
+// slower of X/Y), else the probe seek rate, capped at $110.
+float probeTravelXY();
+float probeTravelZ();

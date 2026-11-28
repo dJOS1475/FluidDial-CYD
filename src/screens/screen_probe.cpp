@@ -330,11 +330,31 @@ float probeDialStep(int delta, float baseStep) {
 void probeSeekFine(const char* axis, float seekDist, float seekF, float fineF) {
     const float BACKOFF = 1.5f;
     int  dir = (seekDist >= 0.0f) ? 1 : -1;
+    float tf = (*axis == 'Z') ? probeTravelZ() : probeTravelXY();
     char b[96];
     snprintf(b, sizeof(b), "G38.2 %s%.3f F%.0f", axis, seekDist, seekF);                send_line(b);
-    snprintf(b, sizeof(b), "G0 %s%.3f F1000",    axis, -dir * BACKOFF);                 send_line(b);
+    snprintf(b, sizeof(b), "G1 %s%.3f F%.0f",    axis, -dir * BACKOFF, tf);             send_line(b);
     snprintf(b, sizeof(b), "G38.2 %s%.3f F%.0f", axis, dir * (BACKOFF + 1.0f), fineF);  send_line(b);
 }
+
+// Travel feed for the non-probing moves (backoffs, plunges, retracts, returns).
+// G0 would ignore any F and run at the machine's rapid rate a few mm from the
+// work, so routines use G1 at the controller's homing seek rate instead: the
+// speed the user already trusts for creeping up on a limit switch.  XY takes
+// the slower of X and Y.  Falls back to the probe's own seek rate when the
+// controller hasn't reported one, and never exceeds the $110 max rate.
+static float probeTravelFrom(const int* rates, int n) {
+    int best = 0;
+    for (int i = 0; i < n; i++) {
+        if (rates[i] > 0 && (best == 0 || rates[i] < best)) best = rates[i];
+    }
+    float f = (best > 0) ? (float)best : pendantProbeV2.seekRate;
+    if (pendantJog.maxFeedRate > 0 && f > pendantJog.maxFeedRate) f = (float)pendantJog.maxFeedRate;
+    if (f < 1.0f) f = 1.0f;
+    return f;
+}
+float probeTravelXY() { return probeTravelFrom(pendantProbeV2.homeSeek, 2); }
+float probeTravelZ()  { return probeTravelFrom(pendantProbeV2.homeSeek + 2, 1); }
 
 // Move back to the exact G38.2 trigger point before zeroing a WCS axis — see the
 // header for why.  Uses the same G53-to-a-probe-parameter idiom as the bore/boss
@@ -343,8 +363,9 @@ void probeReturnToTrigger(const char* axis) {
     const char* param = (*axis == 'X') ? "5061"
                       : (*axis == 'Y') ? "5062"
                                        : "5063";
-    char b[32];
-    snprintf(b, sizeof(b), "G53 G0 %s#%s", axis, param);
+    float tf = (*axis == 'Z') ? probeTravelZ() : probeTravelXY();
+    char b[48];
+    snprintf(b, sizeof(b), "G53 G1 %s#%s F%.0f", axis, param, tf);
     send_line(b);
 }
 
@@ -410,6 +431,7 @@ void enterProbe() {
     pendantProbeV2.focusedField  = -1;
     pendantProbeV2.confirmActive = false;
     pendantProbeV2.dialAccelCount = 0;
+    requestProbeConfig();   // homing seek rates -> probe travel feed
 }
 
 void exitProbe() {

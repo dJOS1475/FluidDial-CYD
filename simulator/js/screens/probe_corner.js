@@ -21,39 +21,47 @@ function runProbeCorner() {
   const cIdx = p.cornerIdx;
   const xDir = cIdx === 0 || cIdx === 2 ? 1 : -1;
   const yDir = cIdx === 0 || cIdx === 1 ? 1 : -1;
-  const doXY = true;   // corner probe always does X/Y/Z
-  const doZ = true;
+  const tXY = fmtF(probeTravelXY(), 0);   // non-probing moves: G1 at the homing
+  const tZ  = fmtF(probeTravelZ(), 0);    // seek rate, never a rapid (G0 ignores F)
+  const dropZ = depth + retZ;             // safe height (surface + retZ) -> XY probe depth
   probeActivateWcs();          // zero into the system shown on screen
-  if (doZ) {
-    send_line("G91 G21");
-    probeSeekFine("Z", -maxZ, seekF, rate);   // two-pass surface touch
-    send_line("G90");
-    probeReturnToTrigger("Z");   // undo the deceleration overshoot before zeroing
-    send_line(`G10 L20 P${pNum} Z${fmtF(platZ, 3)}`);
-    send_line("G91");
-    send_line(`G0 Z${fmtF(retZ, 3)} F1000`);
-  }
-  if (doXY) {
-    const dropZ = doZ ? depth + retZ : depth;
-    send_line("G91");
-    send_line(`G0 Z-${fmtF(dropZ, 3)} F500`);
-    send_line(`G0 X${fmtF(-xDir * over, 3)} F1000`);
-    probeSeekFine("X", xDir * (over + 20), seekF, rate);   // two-pass toward X wall
-    send_line("G90");
-    probeReturnToTrigger("X");   // undo the deceleration overshoot before zeroing
-    send_line(`G10 L20 P${pNum} X${fmtF(xDir > 0 ? -edgeOfsX : edgeOfsX, 3)}`);
-    send_line("G91");
-    send_line(`G0 X${fmtF(-xDir * retXY, 3)} F1000`);
-    send_line(`G0 Y${fmtF(-yDir * over, 3)} F1000`);
-    probeSeekFine("Y", yDir * (over + 20), seekF, rate);   // two-pass toward Y wall
-    send_line("G90");
-    probeReturnToTrigger("Y");   // undo the deceleration overshoot before zeroing
-    send_line(`G10 L20 P${pNum} Y${fmtF(yDir > 0 ? -edgeOfsY : edgeOfsY, 3)}`);
-    send_line("G91");
-    send_line(`G0 Y${fmtF(-yDir * retXY, 3)} F1000`);
-    send_line(`G0 Z${fmtF(depth, 3)} F500`);
-    send_line("G90");
-  }
+  // Z: two-pass surface touch.  Its X/Y trigger values are the start position
+  // in machine coords (no XY move), saved for the return over the work.
+  send_line("G91 G21");
+  probeSeekFine("Z", -maxZ, seekF, rate);
+  send_line("#<sxm> = #5061");
+  send_line("#<sym> = #5062");
+  send_line("G90");
+  probeReturnToTrigger("Z");   // undo the deceleration overshoot before zeroing
+  send_line(`G10 L20 P${pNum} Z${fmtF(platZ, 3)}`);
+  send_line("G91");
+  send_line(`G1 Z${fmtF(retZ, 3)} F${tZ}`);                 // to safe height
+  // X: off the work FIRST, then down beside the X wall.
+  send_line(`G1 X${fmtF(-xDir * over, 3)} F${tXY}`);
+  send_line(`G1 Z-${fmtF(dropZ, 3)} F${tZ}`);
+  probeSeekFine("X", xDir * (over + 20), seekF, rate);
+  send_line("G90");
+  probeReturnToTrigger("X");
+  send_line(`G10 L20 P${pNum} X${fmtF(xDir > 0 ? -edgeOfsX : edgeOfsX, 3)}`);
+  send_line("G91");
+  send_line(`G1 X${fmtF(-xDir * retXY, 3)} F${tXY}`);       // off the wall
+  send_line(`G1 Z${fmtF(dropZ, 3)} F${tZ}`);                // back to safe height
+  // Y: back over the start point first, then off the Y edge and down.
+  send_line("G90");
+  send_line(`G53 G1 X#<sxm> Y#<sym> F${tXY}`);
+  send_line("G91");
+  send_line(`G1 Y${fmtF(-yDir * over, 3)} F${tXY}`);
+  send_line(`G1 Z-${fmtF(dropZ, 3)} F${tZ}`);
+  probeSeekFine("Y", yDir * (over + 20), seekF, rate);
+  send_line("G90");
+  probeReturnToTrigger("Y");
+  send_line(`G10 L20 P${pNum} Y${fmtF(yDir > 0 ? -edgeOfsY : edgeOfsY, 3)}`);
+  send_line("G91");
+  send_line(`G1 Y${fmtF(-yDir * retXY, 3)} F${tXY}`);       // off the wall
+  send_line(`G1 Z${fmtF(dropZ, 3)} F${tZ}`);                // back to safe height
+  // Finish above the corner, at safe height.
+  send_line("G90");
+  send_line(`G53 G1 X#<sxm> Y#<sym> F${tXY}`);
 }
 
 const cornerLabels = ["Bot-Left", "Bot-Right", "Top-Left", "Top-Right"];

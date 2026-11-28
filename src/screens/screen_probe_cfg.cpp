@@ -208,6 +208,8 @@ static void runProbeCalibration() {
     g_calCount = 0; g_calAllOk = true; g_calCapture = true;
 
     char buf[80];
+    float tXY = probeTravelXY();   // non-probing moves: G1 at the homing seek
+    float tZ  = probeTravelZ();    // rate (G0 would ignore F and run at rapid)
     send_line("G21 G90");
     send_line("#<sx> = #5420");                // save start (work coords) to return between faces
     send_line("#<sy> = #5421");
@@ -215,28 +217,28 @@ static void runProbeCalibration() {
     // ── Z: find the gauge top, then lift to a safe height above it ──
     send_line("G91");
     snprintf(buf, sizeof(buf), "G38.2 Z-%.3f F%.0f", maxZ, fineF); send_line(buf);   // PRB[0] (Z)
-    snprintf(buf, sizeof(buf), "G0 Z%.3f F500", retZ);            send_line(buf);    // to top+retZ
+    snprintf(buf, sizeof(buf), "G1 Z%.3f F%.0f", retZ, tZ);            send_line(buf);    // to top+retZ
     send_line("G90");
 
     // ── LEFT face → x1: clear left (safe Z), lower beside, two-pass probe +X ──
     send_line("G91");
-    snprintf(buf, sizeof(buf), "G0 X-%.3f F1000", toClear);       send_line(buf);
-    snprintf(buf, sizeof(buf), "G0 Z-%.3f F500", plunge);         send_line(buf);
+    snprintf(buf, sizeof(buf), "G1 X-%.3f F%.0f", toClear, tXY);       send_line(buf);
+    snprintf(buf, sizeof(buf), "G1 Z-%.3f F%.0f", plunge, tZ);         send_line(buf);
     snprintf(buf, sizeof(buf), "G38.2 X%.3f F%.0f", CLEAR + 3.0f, seekF); send_line(buf); // PRB[1] fast
-    send_line("G0 X-1.5 F1000");
+    snprintf(buf, sizeof(buf), "G1 X-1.5 F%.0f", tXY); send_line(buf);
     snprintf(buf, sizeof(buf), "G38.2 X2.5 F%.0f", fineF);        send_line(buf);    // PRB[2] slow = x1
-    snprintf(buf, sizeof(buf), "G0 Z%.3f F500", plunge);          send_line(buf);    // lift to top+retZ
-    send_line("G90 G0 X#<sx> Y#<sy> F1000");                                          // return to centre
+    snprintf(buf, sizeof(buf), "G1 Z%.3f F%.0f", plunge, tZ);          send_line(buf);    // lift to top+retZ
+    snprintf(buf, sizeof(buf), "G90 G1 X#<sx> Y#<sy> F%.0f", tXY); send_line(buf);                                          // return to centre
 
     // ── RIGHT face → x2: clear right, lower, two-pass probe -X ──
     send_line("G91");
-    snprintf(buf, sizeof(buf), "G0 X%.3f F1000", toClear);        send_line(buf);
-    snprintf(buf, sizeof(buf), "G0 Z-%.3f F500", plunge);         send_line(buf);
+    snprintf(buf, sizeof(buf), "G1 X%.3f F%.0f", toClear, tXY);        send_line(buf);
+    snprintf(buf, sizeof(buf), "G1 Z-%.3f F%.0f", plunge, tZ);         send_line(buf);
     snprintf(buf, sizeof(buf), "G38.2 X-%.3f F%.0f", CLEAR + 3.0f, seekF); send_line(buf); // PRB[3] fast
-    send_line("G0 X1.5 F1000");
+    snprintf(buf, sizeof(buf), "G1 X1.5 F%.0f", tXY); send_line(buf);
     snprintf(buf, sizeof(buf), "G38.2 X-2.5 F%.0f", fineF);       send_line(buf);    // PRB[4] slow = x2
-    snprintf(buf, sizeof(buf), "G0 Z%.3f F500", plunge);          send_line(buf);
-    send_line("G90 G0 X#<sx> Y#<sy> F1000");
+    snprintf(buf, sizeof(buf), "G1 Z%.3f F%.0f", plunge, tZ);          send_line(buf);
+    snprintf(buf, sizeof(buf), "G90 G1 X#<sx> Y#<sy> F%.0f", tXY); send_line(buf);
 }
 
 // Poll the calibration flow: fired from the periodic update while calState==1.

@@ -6,11 +6,11 @@
  *   G91 G21
  *   G38.2 Z-{maxZTravel} F{probeRate}
  *   G90
- *   G53 G0 Z#5063                ; back to the trigger point (kills decel overshoot)
+ *   G53 G1 Z#5063 F{travel}      ; back to the trigger point (kills decel overshoot)
  *   G10 L20 P{n} Z{plateThick}   ; for touch plate
  *   G10 L20 P{n} Z{ballDia/2}    ; for 3D probe (centre offset)
  *   G91
- *   G0 Z{retractDist}
+ *   G1 Z{retractDist} F{travel}  ; travel = controller homing seek rate (never G0)
  *   G90
  *
  * focusedField: 0 = Max Z travel   1 = Retract dist
@@ -55,7 +55,7 @@ static void runProbeZ() {
     snprintf(buf, sizeof(buf), "G10 L20 P%d Z%.3f", pNum, zOffset);
     send_line(buf);
     send_line("G91");
-    snprintf(buf, sizeof(buf), "G0 Z%.3f", pendantProbeV2.retractDist);
+    snprintf(buf, sizeof(buf), "G1 Z%.3f F%.0f", pendantProbeV2.retractDist, probeTravelZ());
     send_line(buf);
     send_line("G90");
 }

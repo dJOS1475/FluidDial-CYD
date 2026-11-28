@@ -2,6 +2,13 @@
 
 **ChangeLog:**
 
+**2026-11-29**
+
+v2.4.2
+* Fix: **XYZ Corner probe sequence.** After touching Z it lowered the probe straight down into the top of the workpiece before moving off the edge, which left a 3D probe triggered and stopped the X probe with an alarm. It then probed Y from outside the X edge, where there is no wall to find. It now lifts, moves off each edge, lowers beside it and probes, and comes back over the corner between X and Y and at the end.
+* Change: **probe routines no longer use rapid (G0) moves.** G0 ignores any feed rate, so the backoffs, the lowers beside the work, the retracts and the returns to start were all running at full rapid speed a few mm from the workpiece. Every non-probing move is now G1 at the controller's **homing seek rate** (`axes/<axis>/homing/seek_mm_per_min`; XY uses the slower of X and Y), capped at the max rate. If the controller doesn't report one, the probe Seek rate is used. Probing moves themselves are unchanged.
+* Docs: the [Probing Guide](Probing.md) now says where to start the XYZ Corner probe (above the top surface, just inside the corner, within *Overshoot* of both edges) and explains the G1 travel moves.
+
 **2026-11-26**
 
 v2.4.1

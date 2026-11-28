@@ -19,7 +19,7 @@ function runProbeZ() {
   probeReturnToTrigger("Z");   // undo the deceleration overshoot before zeroing
   send_line(`G10 L20 P${pNum} Z${fmtF(zOffset, 3)}`);
   send_line("G91");
-  send_line(`G0 Z${fmtF(pendantProbeV2.retractDist, 3)}`);
+  send_line(`G1 Z${fmtF(pendantProbeV2.retractDist, 3)} F${fmtF(probeTravelZ(), 0)}`);
   send_line("G90");
 }
 

@@ -424,7 +424,8 @@ function probeSeekFine(axis, seekDist, seekF, fineF) {
   const BACKOFF = 1.5;
   const dir = seekDist >= 0 ? 1 : -1;
   send_line(`G38.2 ${axis}${fmtF(seekDist, 3)} F${fmtF(seekF, 0)}`);
-  send_line(`G0 ${axis}${fmtF(-dir * BACKOFF, 3)} F1000`);
+  const tf = axis === "Z" ? probeTravelZ() : probeTravelXY();
+  send_line(`G1 ${axis}${fmtF(-dir * BACKOFF, 3)} F${fmtF(tf, 0)}`);
   send_line(`G38.2 ${axis}${fmtF(dir * (BACKOFF + 1), 3)} F${fmtF(fineF, 0)}`);
 }
 
@@ -432,11 +433,26 @@ function probeSeekFine(axis, seekDist, seekF, fineF) {
 // WCS axis.  G38.2 *reports* the trigger position, but the machine coasts past it
 // while decelerating unless FluidNC's hard_stop is set, so zeroing where it came
 // to rest bakes that overshoot straight into the work offset.  Always a retreat
-// away from the work, so safe at rapid.  Must be called in G90.
+// away from the work.  G1 at the travel feed.  Must be called in G90.
 function probeReturnToTrigger(axis) {
   const param = axis === "X" ? "5061" : axis === "Y" ? "5062" : "5063";
-  send_line(`G53 G0 ${axis}#${param}`);
+  const tf = axis === "Z" ? probeTravelZ() : probeTravelXY();
+  send_line(`G53 G1 ${axis}#${param} F${fmtF(tf, 0)}`);
 }
+
+// Travel feed for every non-probing move (G1 — G0 ignores F and runs at rapid):
+// the controller's homing seek rate (XY: slower of X/Y), else the probe seek
+// rate, capped at $110.  Mirrors probeTravelXY/Z in screen_probe.cpp.
+function probeTravelFrom(rates) {
+  let best = 0;
+  for (const r of rates) if (r > 0 && (best === 0 || r < best)) best = r;
+  let f = best > 0 ? best : pendantProbeV2.seekRate;
+  if (pendantJog.maxFeedRate > 0 && f > pendantJog.maxFeedRate) f = pendantJog.maxFeedRate;
+  return Math.max(f, 1);
+}
+function probeTravelXY() { return probeTravelFrom(pendantProbeV2.homeSeek.slice(0, 2)); }
+function probeTravelZ()  { return probeTravelFrom(pendantProbeV2.homeSeek.slice(2, 3)); }
+function probeTravelTo(move) { send_line(`${move} F${fmtF(probeTravelXY(), 0)}`); }
 
 // Work-area selector button — styled like the Z-Surface "Sets" box.
 function probeDrawWorkAreaButton(x, y, w, h) {

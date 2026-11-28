@@ -38,7 +38,7 @@ probe input fired, but the machine keeps moving while it decelerates and comes t
 rest slightly *past* that point (typically 0.2–0.3 mm, more at higher probe feed
 rates) unless FluidNC's `hard_stop` is enabled. Zeroing where the machine stopped
 would bake that overshoot straight into the work offset. Every routine therefore
-returns to the true trigger point — `G53 G0` to the probe-result parameters
+returns to the true trigger point — `G53 G1` to the probe-result parameters
 `#5061`/`#5062`/`#5063` — *before* it writes the zero. The corrective move is always
 a retreat away from the work, and you do **not** need `hard_stop` for accurate zeros.
 
@@ -48,6 +48,15 @@ a **fast seek** (at *Seek rate*) to make first contact, a small back-off, then a
 approach toward material is a `G38.2` probing move that **stops on contact** —
 there are no blind rapids into a wall, so a wrong "nominal diameter" can't crash
 the tip (it just changes how far the seek travels).
+
+**No rapids near the work.** Every move that isn't a probe (the back-off between
+the two passes, lowering beside the work, retracts, returns to the start or the
+centre) is a `G1` feed move, never `G0`. `G0` ignores any feed rate and runs at the
+machine's full rapid speed, which leaves no time to stop if the setup is wrong. The
+feed used is the controller's **homing seek rate** (`axes/<axis>/homing/seek_mm_per_min`,
+read when you open the Probe screen; XY moves use the slower of X and Y), capped at
+the controller's max rate (`$110`). If the controller reports no homing seek rate,
+the probe **Seek rate** is used instead.
 
 **Confirm before it moves.** On every routine screen, tapping **Probe** raises a
 confirmation overlay (Cancel / Confirm). Nothing moves until you confirm. When the
@@ -140,7 +149,7 @@ with a diagram of the probe descending onto a surface.
 **Result line:** *Sets Z0* (into the selected Work Area).
 
 **How it works:** seeks down (fast) until contact, backs off, re-probes down
-(slow), returns to the exact trigger point (`G53 G0 Z#5063`), then
+(slow), returns to the exact trigger point (`G53 G1 Z#5063`), then
 `G10 L20 P# Z<offset>` sets Z0 with the ball-radius / plate-thickness offset
 applied, and lifts by *Retract dist*.
 
@@ -151,8 +160,12 @@ applied, and lifts by *Retract dist*.
 Finds a workpiece **corner** and sets **X0, Y0 and Z0** there. (Always probes all
 three axes.) Available for the XYZ plate and the 3D probe.
 
-**Position before probing:** place the probe just **above and outside** the corner
-you're zeroing, slightly off both edges.
+**Position before probing:** place the probe a little **above the top surface**
+(the stock, or the top of the XYZ plate), **just inside the corner**: within
+*Overshoot* of both edges, less the ball radius or plate offset. The routine
+steps out by *Overshoot* before lowering beside each edge, so if you start further
+in than that it will lower onto the top surface. Increase *Overshoot* if you'd
+rather start further in.
 
 **Left column** — Sequence: ① *Touch top→Z0* → ② *Probe X & Y* → ③ *Set X0 Y0 Z0*,
 with a top-down diagram of the corner and the X/Y probe arrows.
@@ -168,10 +181,14 @@ with a top-down diagram of the corner and the X/Y probe arrows.
 
 **Result line:** *Sets X0 Y0 Z0*.
 
-**How it works:** probes the **top** to set Z0 (with offset), retracts, drops by
-*Probe depth*, then probes the **X** edge (two-pass) and sets X0, and the **Y**
-edge (two-pass) and sets Y0 — each with edge compensation (ball radius for the 3D
-probe, or the plate's XY-offset wall thickness for the XYZ plate) — then lifts.
+**How it works:** probes the **top** to set Z0 (with offset) and lifts by
+*Retract dist*. It then steps **off the X edge** by *Overshoot*, lowers to *Probe
+depth* below the top, probes the **X** edge (two-pass), sets X0, backs off by *XY
+retract* and lifts. It moves back over the start point, steps **off the Y edge**,
+lowers, probes the **Y** edge (two-pass), sets Y0, backs off and lifts, and
+finishes back over the start point. Each edge gets edge compensation (ball radius
+for the 3D probe, or the plate's XY-offset wall thickness for the XYZ plate). It
+always lifts before moving across, and only lowers once it is off the edge.
 Each of the three axes returns to its own trigger point (`#5063`/`#5061`/`#5062`)
 before being zeroed, so no deceleration overshoot enters any of the three offsets.
 

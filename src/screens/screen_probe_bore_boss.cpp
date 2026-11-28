@@ -40,6 +40,13 @@
 #include "screen_probe.h"
 #include "screen_probe_bore_boss.h"
 
+// An XY travel move (G1 — G0 would ignore F) with the travel feed appended.
+static void probeTravelTo(const char* move) {
+    char b[64];
+    snprintf(b, sizeof(b), "%s F%.0f", move, probeTravelXY());
+    send_line(b);
+}
+
 // Two-pass probe along a unit direction (ux,uy): fast seek to contact, back off,
 // slow re-probe.  Comes to rest just past the trigger (deceleration overshoot); the
 // trigger point itself is in #5061/#5062, which is what we store.  G91.
@@ -47,7 +54,7 @@ static void probeRadial2Pass(float ux, float uy, float seekDist, float seekF, fl
     const float BACKOFF = 1.5f;
     char b[96];
     snprintf(b, sizeof(b), "G38.2 G91 X%.3f Y%.3f F%.0f", seekDist * ux, seekDist * uy, seekF); send_line(b);
-    snprintf(b, sizeof(b), "G0 G91 X%.3f Y%.3f F1000",   -BACKOFF * ux, -BACKOFF * uy);         send_line(b);
+    snprintf(b, sizeof(b), "G1 G91 X%.3f Y%.3f F%.0f",   -BACKOFF * ux, -BACKOFF * uy, probeTravelXY()); send_line(b);
     snprintf(b, sizeof(b), "G38.2 G91 X%.3f Y%.3f F%.0f", (BACKOFF + 1.0f) * ux, (BACKOFF + 1.0f) * uy, fineF); send_line(b);
 }
 
@@ -64,8 +71,9 @@ static void probeWallStore(float ux, float uy, float seek, float seekF, float fi
 
 // Move to the found centre (machine #<xc>,#<yc>) and zero X/Y there.
 static void emitMoveCentreZero(int pNum) {
-    send_line("G53 G0 X#<xc> Y#<yc>");
     char b[64];
+    snprintf(b, sizeof(b), "G53 G1 X#<xc> Y#<yc> F%.0f", probeTravelXY());
+    send_line(b);
     snprintf(b, sizeof(b), "G10 L20 P%d X0 Y0", pNum);
     send_line(b);
 }
@@ -110,15 +118,15 @@ static void runProbeBore() {
 
     // ── X pair: probe +X and −X along Y = start, average to the centre X ──
     probeWallStore( 1.0f, 0.0f, d, seekF, fineF, "#<ax>", true);
-    send_line("G90 G0 X#<sx> Y#<sy> F1000");                 // back to start
+    probeTravelTo("G90 G1 X#<sx> Y#<sy>");                 // back to start
     probeWallStore(-1.0f, 0.0f, d, seekF, fineF, "#<cx>", true);
-    send_line("G90 G0 X#<sx> Y#<sy> F1000");                 // back to start
+    probeTravelTo("G90 G1 X#<sx> Y#<sy>");                 // back to start
     send_line("#<xc> = [[#<ax> + #<cx>] / 2]");              // machine X of centre
-    send_line("G53 G0 X#<xc>");                              // re-centre X (Y stays at start)
+    probeTravelTo("G53 G1 X#<xc>");                              // re-centre X (Y stays at start)
 
     // ── Y pair: probe +Y and −Y through the centred X (true vertical diameter) ──
     probeWallStore(0.0f,  1.0f, d, seekF, fineF, "#<by>", false);
-    send_line("G90 G0 Y#<sy> F1000");                        // Y back to start (X stays centred)
+    probeTravelTo("G90 G1 Y#<sy>");                        // Y back to start (X stays centred)
     probeWallStore(0.0f, -1.0f, d, seekF, fineF, "#<dy>", false);
     send_line("#<yc> = [[#<by> + #<dy>] / 2]");              // machine Y of centre
 
@@ -282,10 +290,10 @@ void exitProbeBoss() {}
 static void bossWallStore(float ux, float uy, float out, float inSeek, float plunge,
                           float seekF, float fineF, const char* storeVar, bool axisX) {
     char b[80];
-    snprintf(b, sizeof(b), "G0 G91 X%.3f Y%.3f F1000", out * ux, out * uy); send_line(b);
-    snprintf(b, sizeof(b), "G0 G91 Z-%.3f F500", plunge);                   send_line(b);
+    snprintf(b, sizeof(b), "G1 G91 X%.3f Y%.3f F%.0f", out * ux, out * uy, probeTravelXY()); send_line(b);
+    snprintf(b, sizeof(b), "G1 G91 Z-%.3f F%.0f", plunge, probeTravelZ());                   send_line(b);
     probeWallStore(-ux, -uy, inSeek, seekF, fineF, storeVar, axisX);        // inward
-    snprintf(b, sizeof(b), "G0 G91 Z%.3f F500", plunge);                    send_line(b);  // lift
+    snprintf(b, sizeof(b), "G1 G91 Z%.3f F%.0f", plunge, probeTravelZ());   send_line(b);  // lift
 }
 
 // ── G-code: boss centre finding (4-point radial) ─────────────────────────────
@@ -334,22 +342,22 @@ static void runProbeBoss() {
     probeReturnToTrigger("Z");   // undo the deceleration overshoot before zeroing
     snprintf(buf, sizeof(buf), "G10 L20 P%d Z%.3f", pNum, platZ);   send_line(buf);
     send_line("G91");
-    snprintf(buf, sizeof(buf), "G0 Z%.3f F500", retZ);             send_line(buf);  // to top+retZ
+    snprintf(buf, sizeof(buf), "G1 Z%.3f F%.0f", retZ, probeTravelZ()); send_line(buf);  // to top+retZ
     send_line("G90");
 
     // Each wall: move clear (at safe Z), plunge beside the boss, two-pass probe
     // inward, lift straight up, return home.
     // ── X pair along Y = start ──
     bossWallStore( 1.0f, 0.0f, outX, inSeekX, plunge, seekF, fineF, "#<ax>", true);
-    send_line("G90 G0 X#<sx> Y#<sy> F1000");                 // back to start
+    probeTravelTo("G90 G1 X#<sx> Y#<sy>");                 // back to start
     bossWallStore(-1.0f, 0.0f, outX, inSeekX, plunge, seekF, fineF, "#<cx>", true);
-    send_line("G90 G0 X#<sx> Y#<sy> F1000");                 // back to start
+    probeTravelTo("G90 G1 X#<sx> Y#<sy>");                 // back to start
     send_line("#<xc> = [[#<ax> + #<cx>] / 2]");              // machine X of centre
-    send_line("G53 G0 X#<xc>");                              // re-centre X at safe Z (Y at start)
+    probeTravelTo("G53 G1 X#<xc>");                              // re-centre X at safe Z (Y at start)
 
     // ── Y pair through the centred X ──
     bossWallStore(0.0f,  1.0f, outY, inSeekY, plunge, seekF, fineF, "#<by>", false);
-    send_line("G90 G0 Y#<sy> F1000");                        // Y back to start (X stays centred)
+    probeTravelTo("G90 G1 Y#<sy>");                        // Y back to start (X stays centred)
     bossWallStore(0.0f, -1.0f, outY, inSeekY, plunge, seekF, fineF, "#<dy>", false);
     send_line("#<yc> = [[#<by> + #<dy>] / 2]");              // machine Y of centre
 

@@ -72,26 +72,26 @@ function runProbeCalibration() {
   send_line("#<sy> = #5421");
   send_line("G91");
   send_line(`G38.2 Z-${fmtF(maxZ, 3)} F${fmtF(fineF, 0)}`);
-  send_line(`G0 Z${fmtF(retZ, 3)} F500`);
+  send_line(`G1 Z${fmtF(retZ, 3)} F${fmtF(probeTravelZ(), 0)}`);
   send_line("G90");
   // left face → x1
   send_line("G91");
-  send_line(`G0 X-${fmtF(toClear, 3)} F1000`);
-  send_line(`G0 Z-${fmtF(plunge, 3)} F500`);
+  send_line(`G1 X-${fmtF(toClear, 3)} F${fmtF(probeTravelXY(), 0)}`);
+  send_line(`G1 Z-${fmtF(plunge, 3)} F${fmtF(probeTravelZ(), 0)}`);
   send_line(`G38.2 X${fmtF(CLEAR + 3, 3)} F${fmtF(seekF, 0)}`);
-  send_line("G0 X-1.5 F1000");
+  send_line(`G1 X-1.5 F${fmtF(probeTravelXY(), 0)}`);
   send_line(`G38.2 X2.5 F${fmtF(fineF, 0)}`);
-  send_line(`G0 Z${fmtF(plunge, 3)} F500`);
-  send_line("G90 G0 X#<sx> Y#<sy> F1000");
+  send_line(`G1 Z${fmtF(plunge, 3)} F${fmtF(probeTravelZ(), 0)}`);
+  probeTravelTo("G90 G1 X#<sx> Y#<sy>");
   // right face → x2
   send_line("G91");
-  send_line(`G0 X${fmtF(toClear, 3)} F1000`);
-  send_line(`G0 Z-${fmtF(plunge, 3)} F500`);
+  send_line(`G1 X${fmtF(toClear, 3)} F${fmtF(probeTravelXY(), 0)}`);
+  send_line(`G1 Z-${fmtF(plunge, 3)} F${fmtF(probeTravelZ(), 0)}`);
   send_line(`G38.2 X-${fmtF(CLEAR + 3, 3)} F${fmtF(seekF, 0)}`);
-  send_line("G0 X1.5 F1000");
+  send_line(`G1 X1.5 F${fmtF(probeTravelXY(), 0)}`);
   send_line(`G38.2 X-2.5 F${fmtF(fineF, 0)}`);
-  send_line(`G0 Z${fmtF(plunge, 3)} F500`);
-  send_line("G90 G0 X#<sx> Y#<sy> F1000");
+  send_line(`G1 Z${fmtF(plunge, 3)} F${fmtF(probeTravelZ(), 0)}`);
+  probeTravelTo("G90 G1 X#<sx> Y#<sy>");
   // --- simulate probe results: pretend the probe over-reads 0.013 mm per face ---
   const simDefl = 0.013;
   const x1 = -p.calGaugeWidth / 2 - p.ballDia / 2 - simDefl;

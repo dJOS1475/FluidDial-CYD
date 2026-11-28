@@ -56,7 +56,7 @@ const pendantMachine = {
   rotation: 2,
   spindleMaxRPM: 24000,
   spindleMinRPM: 0,
-  fluidDialVersion: "v2.4.1",
+  fluidDialVersion: "v2.4.2",
   // Empty until a [VER:] report arrives — a plausible-looking default rendered
   // exactly like a real reading.  Screens show "---" while empty, as for IP/SSID.
   fluidNCVersion: "",
@@ -155,6 +155,7 @@ const pendantProbeV2 = {
   seekRate: 500.0,
   retractDist: 5.0,
   maxZTravel: 40.0,
+  homeSeek: [0, 0, 0],   // controller homing seek X/Y/Z (mm/min, 0 = unknown) -> probe travel feed
   ballDia: 2.0,
   deflection: 0.0,
   plateThick: 10.0,

@@ -344,6 +344,10 @@ struct ProbeV2State {
     float seekRate     = 600.0f;   // mm/min — fast approach rate (unused in basic Z, reserved)
     float retractDist  = 5.0f;     // mm — lift after probe trigger
     float maxZTravel   = 40.0f;    // mm — max Z travel for probe move (safety limit)
+    // Controller homing seek rate per axis (X,Y,Z; mm/min, 0 = not reported).
+    // Every non-probing move in a routine runs as G1 at this feed — see
+    // probeTravelXY()/probeTravelZ().  Not persisted; fetched on Probe entry.
+    int   homeSeek[3]  = { 0, 0, 0 };
 
     // ── SCR0a: 3D touch-probe hardware ───────────────────────────────────
     float ballDia      = 2.0f;     // mm — stylus ball diameter
@@ -549,6 +553,9 @@ void   suppressTouchBounce();
 // say (i.e. a wired controller on FluidNC <= v4.1.1).  Called lazily from the
 // FluidNC screen rather than on connect; see the definition for why.
 void   requestNetworkInfo();
+// Ask the controller for its per-axis homing seek rates (probe travel feed).
+// Called on Probe screen entry; replies land in pendantProbeV2.homeSeek.
+void   requestProbeConfig();
 
 // ===== Alarm Description Helper =====
 // Returns a short human-readable description for FluidNC/GRBL alarm codes.

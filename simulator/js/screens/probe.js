@@ -8,6 +8,7 @@ function enterProbe() {
   pendantProbeV2.focusedField = -1;
   pendantProbeV2.confirmActive = false;
   pendantProbeV2.dialAccelCount = 0;
+  requestProbeConfig();   // homing seek rates -> probe travel feed
 }
 function exitProbe() {}
 

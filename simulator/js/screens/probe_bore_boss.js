@@ -14,7 +14,7 @@
 function probeRadial2Pass(ux, uy, seekDist, seekF, fineF) {
   const BACKOFF = 1.5;
   send_line(`G38.2 G91 X${fmtF(seekDist * ux, 3)} Y${fmtF(seekDist * uy, 3)} F${fmtF(seekF, 0)}`);
-  send_line(`G0 G91 X${fmtF(-BACKOFF * ux, 3)} Y${fmtF(-BACKOFF * uy, 3)} F1000`);
+  send_line(`G1 G91 X${fmtF(-BACKOFF * ux, 3)} Y${fmtF(-BACKOFF * uy, 3)} F${fmtF(probeTravelXY(), 0)}`);
   send_line(`G38.2 G91 X${fmtF((BACKOFF + 1) * ux, 3)} Y${fmtF((BACKOFF + 1) * uy, 3)} F${fmtF(fineF, 0)}`);
 }
 
@@ -27,7 +27,7 @@ function probeWallStore(ux, uy, seek, seekF, fineF, storeVar, axisX) {
 
 // Move to the found centre (machine #<xc>,#<yc>) and zero X/Y there.
 function emitMoveCentreZero(pNum) {
-  send_line("G53 G0 X#<xc> Y#<yc>");
+  probeTravelTo("G53 G1 X#<xc> Y#<yc>");
   send_line(`G10 L20 P${pNum} X0 Y0`);
 }
 
@@ -51,14 +51,14 @@ function runProbeBore() {
   send_line("#<sy> = #5421");
   // X pair along Y = start, average to the centre X, then re-centre X.
   probeWallStore(1.0, 0.0, d, seekF, fineF, "#<ax>", true);
-  send_line("G90 G0 X#<sx> Y#<sy> F1000");
+  probeTravelTo("G90 G1 X#<sx> Y#<sy>");
   probeWallStore(-1.0, 0.0, d, seekF, fineF, "#<cx>", true);
-  send_line("G90 G0 X#<sx> Y#<sy> F1000");
+  probeTravelTo("G90 G1 X#<sx> Y#<sy>");
   send_line("#<xc> = [[#<ax> + #<cx>] / 2]");
-  send_line("G53 G0 X#<xc>");                   // re-centre X (Y stays at start)
+  probeTravelTo("G53 G1 X#<xc>");                   // re-centre X (Y stays at start)
   // Y pair through the centred X (true vertical diameter).
   probeWallStore(0.0, 1.0, d, seekF, fineF, "#<by>", false);
-  send_line("G90 G0 Y#<sy> F1000");             // Y back to start (X stays centred)
+  probeTravelTo("G90 G1 Y#<sy>");             // Y back to start (X stays centred)
   probeWallStore(0.0, -1.0, d, seekF, fineF, "#<dy>", false);
   send_line("#<yc> = [[#<by> + #<dy>] / 2]");
   emitMoveCentreZero(pNum);
@@ -165,10 +165,10 @@ function exitProbeBoss() {}
 // One boss wall: move clear along (ux,uy) at safe Z, plunge beside the boss,
 // two-pass probe INWARD (-ux,-uy), store the along-axis result, then lift.
 function bossWallStore(ux, uy, out, inSeek, plunge, seekF, fineF, storeVar, axisX) {
-  send_line(`G0 G91 X${fmtF(out * ux, 3)} Y${fmtF(out * uy, 3)} F1000`);
-  send_line(`G0 G91 Z-${fmtF(plunge, 3)} F500`);
+  send_line(`G1 G91 X${fmtF(out * ux, 3)} Y${fmtF(out * uy, 3)} F${fmtF(probeTravelXY(), 0)}`);
+  send_line(`G1 G91 Z-${fmtF(plunge, 3)} F${fmtF(probeTravelZ(), 0)}`);
   probeWallStore(-ux, -uy, inSeek, seekF, fineF, storeVar, axisX);   // inward
-  send_line(`G0 G91 Z${fmtF(plunge, 3)} F500`);                      // lift
+  send_line(`G1 G91 Z${fmtF(plunge, 3)} F${fmtF(probeTravelZ(), 0)}`);                      // lift
 }
 
 function runProbeBoss() {
@@ -195,18 +195,18 @@ function runProbeBoss() {
   probeReturnToTrigger("Z");   // undo the deceleration overshoot before zeroing
   send_line(`G10 L20 P${pNum} Z${fmtF(platZ, 3)}`);
   send_line("G91");
-  send_line(`G0 Z${fmtF(retZ, 3)} F500`);
+  send_line(`G1 Z${fmtF(retZ, 3)} F${fmtF(probeTravelZ(), 0)}`);
   send_line("G90");
   // X pair along Y = start, average to the centre X, then re-centre X.
   bossWallStore(1.0, 0.0, outX, inSeekX, plunge, seekF, fineF, "#<ax>", true);
-  send_line("G90 G0 X#<sx> Y#<sy> F1000");
+  probeTravelTo("G90 G1 X#<sx> Y#<sy>");
   bossWallStore(-1.0, 0.0, outX, inSeekX, plunge, seekF, fineF, "#<cx>", true);
-  send_line("G90 G0 X#<sx> Y#<sy> F1000");
+  probeTravelTo("G90 G1 X#<sx> Y#<sy>");
   send_line("#<xc> = [[#<ax> + #<cx>] / 2]");
-  send_line("G53 G0 X#<xc>");                   // re-centre X at safe Z (Y at start)
+  probeTravelTo("G53 G1 X#<xc>");                   // re-centre X at safe Z (Y at start)
   // Y pair through the centred X.
   bossWallStore(0.0, 1.0, outY, inSeekY, plunge, seekF, fineF, "#<by>", false);
-  send_line("G90 G0 Y#<sy> F1000");             // Y back to start (X stays centred)
+  probeTravelTo("G90 G1 Y#<sy>");             // Y back to start (X stays centred)
   bossWallStore(0.0, -1.0, outY, inSeekY, plunge, seekF, fineF, "#<dy>", false);
   send_line("#<yc> = [[#<by> + #<dy>] / 2]");
   emitMoveCentreZero(pNum);   // sets X0 Y0; Z0 already set at the top

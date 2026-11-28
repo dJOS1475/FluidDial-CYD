@@ -2,16 +2,21 @@
  * screen_probe_corner.cpp  —  SCR2: XYZ Corner Probe
  *
  * Probes the X, Y, and/or Z axes of a workpiece corner.
- * User pre-positions probe above the corner edge.
+ * User pre-positions the probe above the workpiece, just inside the corner:
+ * within `cornerOver` of both edges, less the probe tip/plate offset.
  *
  * Corner options (cornerIdx): 0=Bot-Left  1=Bot-Right  2=Top-Left  3=Top-Right
  * Axes options  (axesIdx):    0=X+Y+Z     1=X+Y        2=Z
  *
  * focusedField: 0=cornerDepth  1=cornerOver  2=cornerRetXY
  *
- * G-code generated internally using G91 (relative) mode throughout.
+ * Sequence: Z touch (saves the start XY from it) -> lift -> move off the X edge
+ * -> drop -> probe X -> lift -> back over the start -> move off the Y edge ->
+ * drop -> probe Y -> lift -> back over the start.  Every non-probing move is G1
+ * at the controller's homing seek rate (probeTravelXY/Z), never G0.
+ * G-code generated internally using G91 (relative) mode, G90 for G53 moves.
  * Ball radius / plate-edge compensation applied to G10 L20.
- * Each axis returns to its G38.2 trigger point (G53 G0 to #5061/#5062/#5063)
+ * Each axis returns to its G38.2 trigger point (G53 G1 to #5061/#5062/#5063)
  * before being zeroed, so the deceleration overshoot never enters the offset.
  */
 
@@ -64,77 +69,71 @@ static void runProbeCorner() {
     int yDir = (cIdx == 0 || cIdx == 1) ? +1 : -1;
 
     char buf[80];
-    bool doXY = true;   // corner probe always does X/Y/Z
-    bool doZ  = true;
+    float tXY = probeTravelXY();   // every non-probing move: G1 at the homing
+    float tZ  = probeTravelZ();    // seek rate, never a rapid (G0 ignores F)
+    float dropZ = depth + retZ;    // safe height (surface + retZ) -> XY probe depth
 
     probeActivateWcs();          // zero into the system shown on screen
 
-    // ── Z probe (surface, via plate) ─────────────────────────────────────
-    if (doZ) {
-        send_line("G91 G21");
-        probeSeekFine("Z", -maxZ, seekF, rate);   // two-pass surface touch
-        send_line("G90");
-        probeReturnToTrigger("Z");   // undo the deceleration overshoot before zeroing
-        snprintf(buf, sizeof(buf), "G10 L20 P%d Z%.3f", pNum, platZ);
-        send_line(buf);
-        send_line("G91");
-        snprintf(buf, sizeof(buf), "G0 Z%.3f F1000", retZ);
-        send_line(buf);
-    }
+    // ── Z probe (surface, via plate or 3D probe) ─────────────────────────
+    send_line("G91 G21");
+    probeSeekFine("Z", -maxZ, seekF, rate);   // two-pass surface touch
+    // G38.2 records every axis, and the Z touch makes no XY move, so its X/Y
+    // trigger values ARE the start position in machine coords.  Saved here so
+    // the Y phase can come back over the work after the X phase has moved off it
+    // (work coords can't be used: X is re-zeroed in between).
+    send_line("#<sxm> = #5061");
+    send_line("#<sym> = #5062");
+    send_line("G90");
+    probeReturnToTrigger("Z");   // undo the deceleration overshoot before zeroing
+    snprintf(buf, sizeof(buf), "G10 L20 P%d Z%.3f", pNum, platZ);
+    send_line(buf);
+    send_line("G91");
+    snprintf(buf, sizeof(buf), "G1 Z%.3f F%.0f", retZ, tZ);    // to safe height
+    send_line(buf);
 
-    // ── XY probe ─────────────────────────────────────────────────────────
-    if (doXY) {
-        // Lower to XY probe depth (relative from current Z after retract)
-        // Net movement: down by (depth + retZ) to reach depth below surface
-        // We've already retracted retZ, so go down (depth + retZ) more if Z was probed,
-        // or just depth if Z was not probed.
-        float dropZ = doZ ? (depth + retZ) : depth;
-        snprintf(buf, sizeof(buf), "G91");
-        send_line(buf);
-        snprintf(buf, sizeof(buf), "G0 Z-%.3f F500", dropZ);
-        send_line(buf);
+    // ── X probe ──────────────────────────────────────────────────────────
+    // Off the work FIRST (at safe height), then down beside the X wall.  Dropping
+    // before moving out drove the probe into the top surface, leaving it
+    // triggered for the next G38.2 (Alarm 4).
+    snprintf(buf, sizeof(buf), "G1 X%.3f F%.0f", -xDir * over, tXY);   send_line(buf);
+    snprintf(buf, sizeof(buf), "G1 Z-%.3f F%.0f", dropZ, tZ);          send_line(buf);
+    probeSeekFine("X", xDir * (over + 20.0f), seekF, rate);
+    // Set X WCS: when probing toward +X, edge is +edgeOfs past probe trigger
+    //   G10 L20 gives: current machine pos = WCS value supplied
+    //   We want WCS X=0 at the workpiece edge:
+    //     probing +X: edge is edgeOfs ahead of trigger → supply -edgeOfs
+    //     probing -X: edge is edgeOfs behind trigger   → supply +edgeOfs
+    send_line("G90");
+    probeReturnToTrigger("X");   // undo the deceleration overshoot before zeroing
+    float xWCS = xDir > 0 ? -edgeOfsX : +edgeOfsX;
+    snprintf(buf, sizeof(buf), "G10 L20 P%d X%.3f", pNum, xWCS);
+    send_line(buf);
+    send_line("G91");
+    snprintf(buf, sizeof(buf), "G1 X%.3f F%.0f", -xDir * retXY, tXY);  send_line(buf);  // off the wall
+    snprintf(buf, sizeof(buf), "G1 Z%.3f F%.0f", dropZ, tZ);           send_line(buf);  // back to safe height
 
-        // ── X probe ──────────────────────────────────────────────────────
-        // Move overshoot in opposite direction to X wall (away from workpiece)
-        snprintf(buf, sizeof(buf), "G0 X%.3f F1000", -xDir * over);
-        send_line(buf);
-        // Two-pass probe toward X wall
-        probeSeekFine("X", xDir * (over + 20.0f), seekF, rate);
-        // Set X WCS: when probing toward +X, edge is +edgeOfs past probe trigger
-        //   G10 L20 gives: current machine pos = WCS value supplied
-        //   We want WCS X=0 at the workpiece edge:
-        //     probing +X: edge is edgeOfs ahead of trigger → supply -edgeOfs
-        //     probing -X: edge is edgeOfs behind trigger   → supply +edgeOfs
-        send_line("G90");
-        probeReturnToTrigger("X");   // undo the deceleration overshoot before zeroing
-        float xWCS = xDir > 0 ? -edgeOfsX : +edgeOfsX;
-        snprintf(buf, sizeof(buf), "G10 L20 P%d X%.3f", pNum, xWCS);
-        send_line(buf);
-        // Retract from X wall
-        send_line("G91");
-        snprintf(buf, sizeof(buf), "G0 X%.3f F1000", -xDir * retXY);
-        send_line(buf);
+    // ── Y probe ──────────────────────────────────────────────────────────
+    // Back over the start point first: the X phase left the probe outside the
+    // X edge, where a Y probe would find no wall at all (Alarm 5).
+    send_line("G90");
+    snprintf(buf, sizeof(buf), "G53 G1 X#<sxm> Y#<sym> F%.0f", tXY);  send_line(buf);
+    send_line("G91");
+    snprintf(buf, sizeof(buf), "G1 Y%.3f F%.0f", -yDir * over, tXY);   send_line(buf);
+    snprintf(buf, sizeof(buf), "G1 Z-%.3f F%.0f", dropZ, tZ);          send_line(buf);
+    probeSeekFine("Y", yDir * (over + 20.0f), seekF, rate);
+    send_line("G90");
+    probeReturnToTrigger("Y");   // undo the deceleration overshoot before zeroing
+    float yWCS = yDir > 0 ? -edgeOfsY : +edgeOfsY;
+    snprintf(buf, sizeof(buf), "G10 L20 P%d Y%.3f", pNum, yWCS);
+    send_line(buf);
+    send_line("G91");
+    snprintf(buf, sizeof(buf), "G1 Y%.3f F%.0f", -yDir * retXY, tXY);  send_line(buf);  // off the wall
+    snprintf(buf, sizeof(buf), "G1 Z%.3f F%.0f", dropZ, tZ);           send_line(buf);  // back to safe height
 
-        // ── Y probe ──────────────────────────────────────────────────────
-        // Move overshoot in opposite direction to Y wall
-        snprintf(buf, sizeof(buf), "G0 Y%.3f F1000", -yDir * over);
-        send_line(buf);
-        // Two-pass probe toward Y wall
-        probeSeekFine("Y", yDir * (over + 20.0f), seekF, rate);
-        send_line("G90");
-        probeReturnToTrigger("Y");   // undo the deceleration overshoot before zeroing
-        float yWCS = yDir > 0 ? -edgeOfsY : +edgeOfsY;
-        snprintf(buf, sizeof(buf), "G10 L20 P%d Y%.3f", pNum, yWCS);
-        send_line(buf);
-        send_line("G91");
-        snprintf(buf, sizeof(buf), "G0 Y%.3f F1000", -yDir * retXY);
-        send_line(buf);
-
-        // Raise back to safe Z
-        snprintf(buf, sizeof(buf), "G0 Z%.3f F500", depth);
-        send_line(buf);
-        send_line("G90");
-    }
+    // Finish above the corner, at safe height.
+    send_line("G90");
+    snprintf(buf, sizeof(buf), "G53 G1 X#<sxm> Y#<sym> F%.0f", tXY);  send_line(buf);
 }
 
 // ── Draw helpers ─────────────────────────────────────────────────────────────
