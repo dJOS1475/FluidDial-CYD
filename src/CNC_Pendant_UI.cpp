@@ -1043,11 +1043,6 @@ static IntConfigItem jogHomingDirMask("$23");   // homing direction invert mask 
 static IntConfigItem jogHomeMposX("$/axes/x/homing/mpos_mm");
 static IntConfigItem jogHomeMposY("$/axes/y/homing/mpos_mm");
 static IntConfigItem jogHomeMposZ("$/axes/z/homing/mpos_mm");
-// Homing seek rate per axis — the feed every non-probing move in a probe routine
-// runs at (G1, never a rapid).  Asked on Probe entry, not in the connect burst.
-static IntConfigItem probeSeekX("$/axes/x/homing/seek_mm_per_min");
-static IntConfigItem probeSeekY("$/axes/y/homing/seek_mm_per_min");
-static IntConfigItem probeSeekZ("$/axes/z/homing/seek_mm_per_min");
 // Which network interface the controller actually brought up — "Ethernet" or
 // "WiFi".  Needed as a FALLBACK for the network row on the FluidNC screen:
 // FluidNC only began reporting Ethernet in its $I "Mode=" line on 2026-09-30,
@@ -1121,16 +1116,6 @@ static void requestControllerConfig() {
 // the v1.5.5 behaviour where the spindle screen always sees fresh values, in
 // case the connect-edge fetch was dropped (the user reported max/min reverting
 // to defaults after Start/Stop). Cheap: just two short UART queries on entry.
-// Called from enterProbe().  Non-blocking ConfigItem::request(), like the
-// connect burst; an unanswered query just leaves the previous value (or the
-// seekRate fallback in probeTravelXY/Z) in place.
-void requestProbeConfig() {
-    if (!pendantConnected) return;
-    probeSeekX.request();
-    probeSeekY.request();
-    probeSeekZ.request();
-}
-
 void requestSpindleConfig() {
     if (!pendantConnected) return;
     spindleMaxItem.init();
@@ -1396,10 +1381,6 @@ public:
         if (jogHomeMposX.known()) pendantJog.homeMpos[0] = jogHomeMposX.get();
         if (jogHomeMposY.known()) pendantJog.homeMpos[1] = jogHomeMposY.get();
         if (jogHomeMposZ.known()) pendantJog.homeMpos[2] = jogHomeMposZ.get();
-        // Homing seek rates -> probe travel feed (0 / missing = keep fallback)
-        if (probeSeekX.known()) { int v = probeSeekX.get(); if (v > 0) pendantProbeV2.homeSeek[0] = v; }
-        if (probeSeekY.known()) { int v = probeSeekY.get(); if (v > 0) pendantProbeV2.homeSeek[1] = v; }
-        if (probeSeekZ.known()) { int v = probeSeekZ.get(); if (v > 0) pendantProbeV2.homeSeek[2] = v; }
 
         // Network identity from the $I "Mode=" line.  handle_radio_mode() calls
         // reDisplay() immediately after parsing it, so this is the earliest point

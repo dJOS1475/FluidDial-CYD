@@ -441,17 +441,9 @@ function probeReturnToTrigger(axis) {
 }
 
 // Travel feed for every non-probing move (G1 — G0 ignores F and runs at rapid):
-// the controller's homing seek rate (XY: slower of X/Y), else the probe seek
-// rate, capped at $110.  Mirrors probeTravelXY/Z in screen_probe.cpp.
-function probeTravelFrom(rates) {
-  let best = 0;
-  for (const r of rates) if (r > 0 && (best === 0 || r < best)) best = r;
-  let f = best > 0 ? best : pendantProbeV2.seekRate;
-  if (pendantJog.maxFeedRate > 0 && f > pendantJog.maxFeedRate) f = pendantJog.maxFeedRate;
-  return Math.max(f, 1);
-}
-function probeTravelXY() { return probeTravelFrom(pendantProbeV2.homeSeek.slice(0, 2)); }
-function probeTravelZ()  { return probeTravelFrom(pendantProbeV2.homeSeek.slice(2, 3)); }
+// the probe Seek rate.  Mirrors probeTravelXY/Z in screen_probe.cpp.
+function probeTravelXY() { return Math.max(pendantProbeV2.seekRate, 1); }
+function probeTravelZ()  { return probeTravelXY(); }
 function probeTravelTo(move) { send_line(`${move} F${fmtF(probeTravelXY(), 0)}`); }
 
 // Work-area selector button — styled like the Z-Surface "Sets" box.

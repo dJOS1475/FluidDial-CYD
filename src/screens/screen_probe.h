@@ -118,7 +118,6 @@ void probeSeekFine(const char* axis, float seekDist, float seekF, float fineF);
 void probeReturnToTrigger(const char* axis);
 
 // Feed (mm/min) for every non-probing move in a probe routine, which always runs
-// as G1 — never G0, which ignores F.  The controller's homing seek rate (XY: the
-// slower of X/Y), else the probe seek rate, capped at $110.
+// as G1 — never G0, which ignores F.  The probe Seek rate.
 float probeTravelXY();
 float probeTravelZ();

@@ -47,6 +47,9 @@
       <div id="controls" class="controls"></div>
     </section>
 
+    <!-- ===== 3D probe replay (bench tool, js/probe3d.js) ===== -->
+    <section class="probe3d" id="probe3d" aria-label="Probe 3D view"></section>
+
     <!-- ===== Controller log ===== -->
     <section class="console">
       <h3>Controller Log <small>(G-code / events the UI emits)</small></h3>
@@ -81,6 +84,8 @@
   <script src="js/screens/probe_bore_boss.js"></script>
   <script src="js/screens/probe_cfg.js"></script>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/probe3d.js"></script>
   <script src="js/controls.js"></script>
   <script src="js/sim.js"></script>
   <script src="js/livereload.js"></script>

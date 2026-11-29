@@ -40,11 +40,15 @@ html, body {
 
 .stage {
   display: grid;
-  grid-template-columns: auto 320px;
+  grid-template-columns: auto 320px minmax(420px, 1fr);
   grid-template-rows: auto auto;
-  grid-template-areas: "device bench" "console bench";
+  grid-template-areas: "device bench probe3d" "console bench probe3d";
   gap: 20px; padding: 20px; align-items: start;
 }
+@media (max-width: 1340px) {
+  .stage { grid-template-columns: auto 320px; grid-template-areas: "device bench" "console bench" "probe3d probe3d"; }
+}
+.probe3d { grid-area: probe3d; }
 .device { grid-area: device; }
 .bench { grid-area: bench; }
 .console { grid-area: console; }
@@ -167,3 +171,35 @@ html, body {
 
 /* Small read-only readout under a bench control (e.g. "-58 dBm = 3/4"). */
 .ctl-note { font-size: 11px; opacity: 0.7; }
+
+/* ===== 3D probe replay ===== */
+.probe3d {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px;
+}
+.probe3d h3 { margin: 0 0 8px; font-size: 13px; }
+.probe3d h3 small { color: var(--muted); font-weight: 400; }
+.p3-bar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.p3-bar button, .p3-bar select {
+  padding: 5px 9px; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--panel2); color: var(--text); font-size: 12.5px; cursor: pointer;
+}
+.p3-bar button:hover { background: #30353f; }
+.p3-bar input[type=range] { flex: 1; min-width: 80px; }
+.p3-stage {
+  position: relative; height: 420px; border: 1px solid var(--line); border-radius: 8px;
+  background: #101216; overflow: hidden; cursor: grab;
+}
+.p3-stage canvas { display: block; }
+.p3-empty {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  text-align: center; padding: 24px; color: var(--muted); font-size: 13px; line-height: 1.6;
+}
+.p3-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--muted); margin: 8px 0; }
+.p3-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.p3-legend i { width: 16px; border-top: 4px solid; }
+.p3-info { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; font-size: 12.5px; }
+.p3-step, .p3-res { background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
+.p3-mono { font: 12px/1.5 "SFMono-Regular", Menlo, Consolas, monospace; color: var(--text); }
+.p3-muted { color: var(--muted); }
+.probe3d .good { color: #7ee08a; }
+.probe3d .bad { color: #ff8a80; }

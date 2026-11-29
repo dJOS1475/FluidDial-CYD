@@ -13,7 +13,7 @@
  * Sequence: Z touch (saves the start XY from it) -> lift -> move off the X edge
  * -> drop -> probe X -> lift -> back over the start -> move off the Y edge ->
  * drop -> probe Y -> lift -> back over the start.  Every non-probing move is G1
- * at the controller's homing seek rate (probeTravelXY/Z), never G0.
+ * at the Seek rate (probeTravelXY/Z), never G0.
  * G-code generated internally using G91 (relative) mode, G90 for G53 moves.
  * Ball radius / plate-edge compensation applied to G10 L20.
  * Each axis returns to its G38.2 trigger point (G53 G1 to #5061/#5062/#5063)
@@ -69,8 +69,8 @@ static void runProbeCorner() {
     int yDir = (cIdx == 0 || cIdx == 1) ? +1 : -1;
 
     char buf[80];
-    float tXY = probeTravelXY();   // every non-probing move: G1 at the homing
-    float tZ  = probeTravelZ();    // seek rate, never a rapid (G0 ignores F)
+    float tXY = probeTravelXY();   // every non-probing move: G1 at the Seek
+    float tZ  = probeTravelZ();    // rate, never a rapid (G0 ignores F)
     float dropZ = depth + retZ;    // safe height (surface + retZ) -> XY probe depth
 
     probeActivateWcs();          // zero into the system shown on screen

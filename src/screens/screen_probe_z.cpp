@@ -10,7 +10,7 @@
  *   G10 L20 P{n} Z{plateThick}   ; for touch plate
  *   G10 L20 P{n} Z{ballDia/2}    ; for 3D probe (centre offset)
  *   G91
- *   G1 Z{retractDist} F{travel}  ; travel = controller homing seek rate (never G0)
+ *   G1 Z{retractDist} F{travel}  ; travel = Seek rate (G1, never G0)
  *   G90
  *
  * focusedField: 0 = Max Z travel   1 = Retract dist

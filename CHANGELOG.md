@@ -4,6 +4,13 @@
 
 **2026-11-29**
 
+v2.4.3
+* Change: probe travel moves (back-offs, lowering beside the work, retracts, returns) now run at the **Seek rate** set on the Probe screen, instead of the controller's homing seek rate. Probing now uses just the two speeds you set: **Probe rate** for the slow re-probe, **Seek rate** for everything else. The pendant no longer asks the controller for its homing seek rates.
+* Change: the XYZ Corner **Overshoot** default is now **5 mm** (was 2 mm). With a 2 mm ball the probe can now start up to about 4 mm in from both edges, rather than about 1 mm. A value you've already saved is kept.
+* Simulator: a new **Probe 3D view** replays the real G-code of any probe routine (Z Surface, XYZ Corner, Bore, Boss and Deflection Cal) against a virtual workpiece for the selected probe type. It shows each move, the touch points and the resulting zero error, and flags any move into the work or alarm.
+
+**2026-11-29**
+
 v2.4.2
 * Fix: **XYZ Corner probe sequence.** After touching Z it lowered the probe straight down into the top of the workpiece before moving off the edge, which left a 3D probe triggered and stopped the X probe with an alarm. It then probed Y from outside the X edge, where there is no wall to find. It now lifts, moves off each edge, lowers beside it and probes, and comes back over the corner between X and Y and at the end.
 * Change: **probe routines no longer use rapid (G0) moves.** G0 ignores any feed rate, so the backoffs, the lowers beside the work, the retracts and the returns to start were all running at full rapid speed a few mm from the workpiece. Every non-probing move is now G1 at the controller's **homing seek rate** (`axes/<axis>/homing/seek_mm_per_min`; XY uses the slower of X and Y), capped at the max rate. If the controller doesn't report one, the probe Seek rate is used. Probing moves themselves are unchanged.

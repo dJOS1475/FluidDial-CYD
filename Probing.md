@@ -52,11 +52,10 @@ the tip (it just changes how far the seek travels).
 **No rapids near the work.** Every move that isn't a probe (the back-off between
 the two passes, lowering beside the work, retracts, returns to the start or the
 centre) is a `G1` feed move, never `G0`. `G0` ignores any feed rate and runs at the
-machine's full rapid speed, which leaves no time to stop if the setup is wrong. The
-feed used is the controller's **homing seek rate** (`axes/<axis>/homing/seek_mm_per_min`,
-read when you open the Probe screen; XY moves use the slower of X and Y), capped at
-the controller's max rate (`$110`). If the controller reports no homing seek rate,
-the probe **Seek rate** is used instead.
+machine's full rapid speed, which leaves no time to stop if the setup is wrong. They run
+at the **Seek rate**, so there are just two speeds to set: **Probe rate** for the slow
+re-probe that takes the measurement, and **Seek rate** for everything else (the
+fast first touch and all the travel between probes).
 
 **Confirm before it moves.** On every routine screen, tapping **Probe** raises a
 confirmation overlay (Cancel / Confirm). Nothing moves until you confirm. When the
@@ -80,7 +79,7 @@ directions).
 | Setting | Units | Meaning |
 |---|---|---|
 | **Probe rate** | mm/min | Feed for the slow, accurate *re-probe* pass. |
-| **Seek rate** | mm/min | Feed for the initial fast *seek*. Default **500 mm/min**. |
+| **Seek rate** | mm/min | Feed for the initial fast *seek*, and for every non-probing move (back-offs, lowering beside the work, retracts, returns). Default **500 mm/min**. |
 | **Retract** | mm | How far the probe backs off / lifts after a touch. |
 | **Max Z travel** | mm | Maximum distance a Z probe searches before giving up (a safety limit — the probe alarms if it finds nothing within this distance). |
 
@@ -176,7 +175,7 @@ with a top-down diagram of the corner and the X/Y probe arrows.
 |---|---|
 | **CORNER** (selector) | Tap to cycle **Bot-Left · Bot-Right · Top-Left · Top-Right** — which corner you're on. This sets the directions the probe approaches the two edges. |
 | **Probe depth** | How far *below the top surface* to drop before probing the side edges, so the ball is beside the material when it reaches across. |
-| **Overshoot** | Extra approach distance past the nominal edge, so the seek reliably reaches the wall. The probe first steps out by this amount, then seeks back in. |
+| **Overshoot** | How far the probe steps off each edge before lowering beside it, so start within this distance of both edges. Default **5 mm**. |
 | **XY retract** | How far to back off an edge after probing it. |
 
 **Result line:** *Sets X0 Y0 Z0*.

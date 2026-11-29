@@ -75,6 +75,17 @@ server.
   (`gen_fonts.py` → `js/gfxfonts.js`). The firmware swaps `setTextSize()` for
   `uiText()`; the sim models that in the renderer (`lgfx.js`, `UI_THEME`), so
   the screen ports keep their `setTextSize()` calls.
+- **Probe 3D view** — replays a probe routine's real G-code in 3D. Pick a routine
+  and press **Run** (Link must be connected), or run one from the pendant as usual
+  (Probe → routine → Probe → Confirm); every `runProbe*()` call is captured.
+  `js/probe3d.js` interprets the lines against a virtual workpiece that matches the
+  routine and probe type (stock, touch plate, bore, round or rectangular boss,
+  gauge block) with a ball of the tip radius, or a point tool for the plates.
+  `G38.2` stops at first contact plus 0.25 mm of deceleration overshoot, so you
+  can see each move, every touch point and the zero error the routine leaves.
+  A travel move into the work, or Alarm 4/5, is shown in red. Drag to rotate,
+  scroll to zoom. It needs three.js from cdnjs; offline, the panel says so and the
+  rest of the sim still works.
 - **Controller Log (bottom)** — every G-code line, realtime override and
   request the UI emits (`send_line`, `fnc_realtime`, file/macro requests).
 
@@ -124,6 +135,7 @@ simulator/
     screens/*.js        one file per screen, a direct port of each src/screens/screen_*.cpp
     controls.js         the bench control panel
     sim.js              screen routing + touch/encoder dispatch (ports CNC_Pendant_UI.cpp)
+    probe3d.js          3D replay of the probe routines' G-code (bench tool, not a port)
 ```
 
 ## Keeping it in sync with the firmware

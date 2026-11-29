@@ -135,16 +135,6 @@ function buildControls() {
   root.appendChild(_row("Feed rate", _num("feedRate", 10, (e) => { pendantMachine.feedRate = +e.target.value || 0; repaint(); })));
   root.appendChild(_row("Spindle RPM", _num("spindleRPM", 100, (e) => { pendantMachine.spindleRPM = +e.target.value || 0; repaint(); })));
   root.appendChild(_row("Max RPM", _num("spindleMaxRPM", 1000, (e) => { pendantMachine.spindleMaxRPM = +e.target.value || 0; repaint(); })));
-  // Controller settings the probe routines read: homing seek rates (their G1
-  // travel feed, fetched on Probe entry) and $110 (cap).  0 = not configured.
-  ["X", "Y", "Z"].forEach((ax, i) => {
-    root.appendChild(_row(`Homing seek ${ax}`, _num("homeSeek" + ax, 50, (e) => {
-      simControllerCfg.homeSeek[i] = +e.target.value || 0;
-      pendantProbeV2.homeSeek[i] = simControllerCfg.homeSeek[i];   // as if re-fetched
-      repaint();
-    })));
-  });
-  root.appendChild(_row("Max rate ($110)", _num("maxFeedRate", 500, (e) => { pendantJog.maxFeedRate = +e.target.value || 0; repaint(); })));
 
   // -- Job --
   root.appendChild(_el("h3", {}, "Job"));
@@ -295,8 +285,6 @@ function syncControlsFromState() {
   set("feedRate", pendantMachine.feedRate);
   set("spindleRPM", pendantMachine.spindleRPM);
   set("spindleMaxRPM", pendantMachine.spindleMaxRPM);
-  ["X", "Y", "Z"].forEach((ax, i) => set("homeSeek" + ax, simControllerCfg.homeSeek[i]));
-  set("maxFeedRate", pendantJog.maxFeedRate);
   set("currentFile", pendantMachine.currentFile);
   set("jobPercent", pendantMachine.jobPercent);
   set("battery", pendantMachine.batteryPercent);

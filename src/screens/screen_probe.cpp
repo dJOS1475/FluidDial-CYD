@@ -68,7 +68,7 @@ void loadProbeSettings() {
     pendantProbeV2.cornerIdx    = preferences.getInt  ("cornerIdx",   0);
     pendantProbeV2.axesIdx      = preferences.getInt  ("axesIdx",     0);
     pendantProbeV2.cornerDepth  = preferences.getFloat("cornerDepth",  5.0f);
-    pendantProbeV2.cornerOver   = preferences.getFloat("cornerOver",   2.0f);
+    pendantProbeV2.cornerOver   = preferences.getFloat("cornerOver",   5.0f);
     pendantProbeV2.cornerRetXY  = preferences.getFloat("cornerRetXY",  3.0f);
     pendantProbeV2.boreDia      = preferences.getFloat("boreDia",     60.0f);
     pendantProbeV2.boreDepth    = preferences.getFloat("boreDepth",    8.0f);
@@ -339,22 +339,11 @@ void probeSeekFine(const char* axis, float seekDist, float seekF, float fineF) {
 
 // Travel feed for the non-probing moves (backoffs, plunges, retracts, returns).
 // G0 would ignore any F and run at the machine's rapid rate a few mm from the
-// work, so routines use G1 at the controller's homing seek rate instead: the
-// speed the user already trusts for creeping up on a limit switch.  XY takes
-// the slower of X and Y.  Falls back to the probe's own seek rate when the
-// controller hasn't reported one, and never exceeds the $110 max rate.
-static float probeTravelFrom(const int* rates, int n) {
-    int best = 0;
-    for (int i = 0; i < n; i++) {
-        if (rates[i] > 0 && (best == 0 || rates[i] < best)) best = rates[i];
-    }
-    float f = (best > 0) ? (float)best : pendantProbeV2.seekRate;
-    if (pendantJog.maxFeedRate > 0 && f > pendantJog.maxFeedRate) f = (float)pendantJog.maxFeedRate;
-    if (f < 1.0f) f = 1.0f;
-    return f;
-}
-float probeTravelXY() { return probeTravelFrom(pendantProbeV2.homeSeek, 2); }
-float probeTravelZ()  { return probeTravelFrom(pendantProbeV2.homeSeek + 2, 1); }
+// work, so routines use G1 at the user's Seek rate instead.  Two speeds in all:
+// Seek rate for everything except the slow re-probe, which uses Probe rate.
+// XY and Z are separate hooks in case they ever need different feeds.
+float probeTravelXY() { return pendantProbeV2.seekRate > 1.0f ? pendantProbeV2.seekRate : 1.0f; }
+float probeTravelZ()  { return probeTravelXY(); }
 
 // Move back to the exact G38.2 trigger point before zeroing a WCS axis — see the
 // header for why.  Uses the same G53-to-a-probe-parameter idiom as the bore/boss
@@ -431,7 +420,6 @@ void enterProbe() {
     pendantProbeV2.focusedField  = -1;
     pendantProbeV2.confirmActive = false;
     pendantProbeV2.dialAccelCount = 0;
-    requestProbeConfig();   // homing seek rates -> probe travel feed
 }
 
 void exitProbe() {

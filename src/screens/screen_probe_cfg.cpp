@@ -208,8 +208,8 @@ static void runProbeCalibration() {
     g_calCount = 0; g_calAllOk = true; g_calCapture = true;
 
     char buf[80];
-    float tXY = probeTravelXY();   // non-probing moves: G1 at the homing seek
-    float tZ  = probeTravelZ();    // rate (G0 would ignore F and run at rapid)
+    float tXY = probeTravelXY();   // non-probing moves: G1 at the Seek rate
+    float tZ  = probeTravelZ();    // (G0 would ignore F and run at rapid)
     send_line("G21 G90");
     send_line("#<sx> = #5420");                // save start (work coords) to return between faces
     send_line("#<sy> = #5421");

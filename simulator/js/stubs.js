@@ -57,17 +57,6 @@ function fnc_realtime(b) {
   logLine("RT  " + b);
 }
 
-// Controller's per-axis homing seek rates ($/axes/<a>/homing/seek_mm_per_min),
-// set from the bench.  0 = "not configured / no reply".
-const simControllerCfg = { homeSeek: [800, 800, 400] };
-function requestProbeConfig() {
-  if (!pendantConnected) return;
-  logLine("REQ $/axes/{x,y,z}/homing/seek_mm_per_min (probe travel feed)");
-  for (let i = 0; i < 3; i++) {
-    if (simControllerCfg.homeSeek[i] > 0) pendantProbeV2.homeSeek[i] = simControllerCfg.homeSeek[i];
-  }
-}
-
 function requestSpindleConfig() {
   logLine("REQ $30/$31 (spindle config)");
 }
